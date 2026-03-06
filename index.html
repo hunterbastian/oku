@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>snow-mountains</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <div class="frame">
+        <canvas
+          id="game-canvas"
+          width="640"
+          height="360"
+          tabindex="0"
+          aria-label="snow-mountains game canvas"
+        ></canvas>
+        <section id="menu" class="menu">
+          <p class="eyebrow">dark-fantasy voxel drift</p>
+          <h1>snow-mountains</h1>
+          <p class="pitch">
+            Watch an autonomous wanderer cross a moonlit taiga of frozen blocks,
+            spectral stone, and slow-falling snow while your camera follows their path.
+          </p>
+          <button id="start-btn" type="button">Begin watching</button>
+          <ul class="controls">
+            <li><span>Enter / Click</span><span>begin watching</span></li>
+            <li><span>WASD / Arrows</span><span>pan in free camera</span></li>
+            <li><span>Bottom HUD</span><span>follow, despawn, respawn</span></li>
+            <li><span>F</span><span>fullscreen</span></li>
+            <li><span>Esc</span><span>menu</span></li>
+          </ul>
+        </section>
+      </div>
+      <section class="hud" aria-label="observer controls">
+        <div class="hud-panel">
+          <p class="hud-label">observer tools</p>
+          <div class="hud-buttons">
+            <button id="camera-toggle-btn" class="hud-btn" type="button">Free Camera</button>
+            <button id="despawn-btn" class="hud-btn" type="button">Despawn All</button>
+            <button id="respawn-btn" class="hud-btn" type="button">Respawn All</button>
+          </div>
+          <p id="hud-hint" class="hud-hint">Follow camera active</p>
+        </div>
+      </section>
+      <p id="status-line" class="status-line">
+        autonomous wanderer. camera follows. enter to begin watching.
+      </p>
+    </main>
+    <script src="./game.js"></script>
+  </body>
+</html>
