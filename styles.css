@@ -1,12 +1,16 @@
 :root {
   color-scheme: dark;
-  --ink: #d9ecff;
-  --ice: #9fd1ff;
-  --mist: rgba(217, 236, 255, 0.68);
-  --panel: rgba(4, 13, 24, 0.72);
+  --ink: oklch(93% 0.03 245);
+  --ice: oklch(82% 0.08 238);
+  --mist: rgba(222, 235, 246, 0.72);
+  --panel: rgba(7, 17, 28, 0.78);
   --panel-edge: rgba(145, 204, 255, 0.18);
   --night: #050b13;
   --night-mid: #10253a;
+  --ember: oklch(73% 0.12 58);
+  --ember-soft: rgba(232, 178, 123, 0.18);
+  --ember-glow: rgba(237, 170, 102, 0.28);
+  --warm-mist: rgba(242, 224, 205, 0.24);
   --shadow: rgba(0, 0, 0, 0.55);
 }
 
@@ -27,11 +31,20 @@ body {
   overflow: hidden;
   padding: clamp(0.75rem, 2vh, 1.5rem) 0;
   background:
+    radial-gradient(circle at 50% 88%, rgba(219, 154, 95, 0.1), transparent 36%),
     radial-gradient(circle at 20% 20%, rgba(50, 104, 158, 0.22), transparent 34%),
     radial-gradient(circle at 80% 0%, rgba(108, 184, 255, 0.14), transparent 28%),
     linear-gradient(180deg, #091321 0%, #04070d 100%);
   color: var(--ink);
-  font-family: "Geist", system-ui, sans-serif;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 13px;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
 }
 
 body::before,
@@ -44,6 +57,7 @@ body::after {
 
 body::before {
   background:
+    radial-gradient(circle at 50% 92%, rgba(234, 176, 118, 0.08), transparent 24%),
     radial-gradient(circle at 50% 20%, rgba(119, 177, 230, 0.06), transparent 42%),
     linear-gradient(135deg, rgba(110, 170, 225, 0.05), transparent 40%, rgba(10, 16, 29, 0.18) 100%);
   filter: blur(18px);
@@ -72,14 +86,15 @@ body::after {
   width: min(100%, calc((100vh - 13rem) * 16 / 9));
   max-width: 100%;
   aspect-ratio: 16 / 9;
-  border: 1px solid rgba(184, 226, 255, 0.2);
+  border: 1px solid rgba(206, 214, 223, 0.22);
   border-radius: 24px;
   overflow: hidden;
   box-shadow:
     0 30px 80px rgba(0, 0, 0, 0.55),
-    inset 0 0 0 1px rgba(210, 235, 255, 0.04);
+    inset 0 0 0 1px rgba(235, 217, 197, 0.04);
   background:
     linear-gradient(180deg, rgba(7, 17, 27, 0.7), rgba(3, 8, 14, 0.92)),
+    radial-gradient(circle at 18% 100%, rgba(237, 169, 100, 0.08), transparent 24%),
     radial-gradient(circle at 50% 0%, rgba(146, 204, 255, 0.08), transparent 45%);
 }
 
@@ -92,24 +107,596 @@ body::after {
   background: transparent;
 }
 
+.hover-tooltip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  padding: 0.28rem 0.45rem;
+  border: 2px solid rgba(214, 205, 194, 0.42);
+  background:
+    linear-gradient(180deg, rgba(24, 39, 55, 0.96), rgba(10, 17, 26, 0.98)),
+    rgba(7, 15, 24, 0.98);
+  color: rgba(245, 233, 219, 0.92);
+  font-size: 13px;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: lowercase;
+  white-space: nowrap;
+  box-shadow:
+    0 0 0 2px rgba(4, 9, 15, 0.68),
+    0 8px 18px rgba(0, 0, 0, 0.34);
+  transform: translate(12px, calc(-100% - 12px));
+  transition: opacity 80ms linear;
+}
+
+.hover-tooltip.visible {
+  opacity: 1;
+}
+
 .menu {
   position: absolute;
   inset: 0;
   z-index: 4;
   display: grid;
-  place-content: center;
-  gap: 1rem;
+  place-items: center;
   padding: clamp(1.5rem, 4vw, 3rem);
-  text-align: center;
   background:
-    linear-gradient(180deg, rgba(2, 7, 12, 0.35), rgba(2, 7, 12, 0.8)),
-    radial-gradient(circle at 50% 18%, rgba(122, 186, 247, 0.15), transparent 26%);
-  backdrop-filter: blur(9px);
+    linear-gradient(180deg, rgba(2, 7, 12, 0.28), rgba(2, 7, 12, 0.78)),
+    radial-gradient(circle at 50% 88%, rgba(237, 169, 100, 0.14), transparent 24%),
+    radial-gradient(circle at 50% 16%, rgba(122, 186, 247, 0.18), transparent 30%);
+  backdrop-filter: blur(11px);
+  transition: opacity 160ms ease;
 }
 
 .menu.hidden {
   opacity: 0;
   pointer-events: none;
+}
+
+.menu-card {
+  position: relative;
+  width: min(100%, 38rem);
+  display: grid;
+  gap: 1rem;
+  padding: clamp(1.1rem, 3vw, 1.5rem);
+  border: 1px solid rgba(214, 226, 239, 0.2);
+  background:
+    linear-gradient(135deg, rgba(152, 210, 255, 0.12), transparent 28%),
+    radial-gradient(circle at 18% 0%, rgba(162, 214, 255, 0.12), transparent 36%),
+    radial-gradient(circle at 100% 100%, rgba(237, 169, 100, 0.12), transparent 32%),
+    linear-gradient(180deg, rgba(9, 18, 29, 0.92), rgba(5, 10, 17, 0.94));
+  box-shadow:
+    0 28px 80px rgba(0, 0, 0, 0.48),
+    inset 0 0 0 1px rgba(248, 235, 216, 0.04);
+  overflow: hidden;
+}
+
+.menu-card::before,
+.menu-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.menu-card::before {
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 14px 14px;
+  opacity: 0.16;
+}
+
+.menu-card::after {
+  inset: auto 1.1rem 1rem 1.1rem;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(245, 229, 211, 0.28), transparent);
+}
+
+.menu-view {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 0.85rem;
+}
+
+.menu-view[hidden] {
+  display: none;
+}
+
+.menu-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.menu-actions--settings {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.menu-btn {
+  min-height: 2.75rem;
+  padding: 0.72rem 0.9rem;
+  border: 1px solid rgba(196, 213, 229, 0.28);
+  background:
+    linear-gradient(180deg, rgba(151, 208, 255, 0.08), rgba(32, 53, 75, 0.16)),
+    linear-gradient(90deg, rgba(237, 169, 100, 0.08), rgba(237, 169, 100, 0)),
+    rgba(7, 16, 26, 0.84);
+  color: rgba(240, 245, 249, 0.92);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    transform 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease,
+    background 140ms ease;
+}
+
+.menu-btn:hover,
+.menu-btn:focus-visible {
+  transform: translateY(-1px);
+  border-color: rgba(242, 220, 194, 0.56);
+  background:
+    linear-gradient(180deg, rgba(166, 219, 255, 0.14), rgba(47, 74, 99, 0.22)),
+    linear-gradient(90deg, rgba(237, 169, 100, 0.14), rgba(237, 169, 100, 0.04)),
+    rgba(7, 16, 26, 0.92);
+  box-shadow:
+    0 10px 26px rgba(0, 0, 0, 0.24),
+    0 0 18px rgba(127, 199, 255, 0.14);
+  outline: none;
+}
+
+.menu-btn--primary {
+  border-color: rgba(236, 210, 181, 0.44);
+  background:
+    linear-gradient(180deg, rgba(238, 206, 171, 0.2), rgba(133, 90, 50, 0.16)),
+    linear-gradient(90deg, rgba(157, 215, 255, 0.1), rgba(157, 215, 255, 0)),
+    rgba(13, 22, 33, 0.92);
+}
+
+.menu-btn--chip {
+  min-width: 7.5rem;
+  justify-self: end;
+}
+
+.menu-divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(235, 220, 201, 0.3), transparent);
+}
+
+.menu-footnote {
+  margin: 0;
+  color: rgba(215, 225, 235, 0.66);
+  letter-spacing: 0.06em;
+  text-transform: lowercase;
+}
+
+.menu-section-title,
+.settings-label,
+.settings-meta {
+  margin: 0;
+}
+
+.menu-section-title {
+  color: rgba(244, 248, 252, 0.96);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.pitch--settings {
+  width: 100%;
+}
+
+.settings-list {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 0.9rem;
+  border: 1px solid rgba(195, 210, 225, 0.18);
+  background:
+    linear-gradient(180deg, rgba(149, 208, 255, 0.06), rgba(18, 31, 44, 0.16)),
+    rgba(7, 15, 24, 0.74);
+}
+
+.settings-row > div {
+  display: grid;
+  gap: 0.28rem;
+}
+
+.settings-label {
+  color: rgba(243, 247, 250, 0.92);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.settings-meta {
+  color: rgba(210, 221, 232, 0.68);
+  line-height: 1.45;
+  text-transform: lowercase;
+}
+
+.slimepedia {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  padding: clamp(0.9rem, 3vw, 1.4rem);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(4, 10, 16, 0.28), rgba(4, 10, 16, 0.7)),
+    radial-gradient(circle at 50% 18%, rgba(162, 214, 255, 0.12), transparent 28%),
+    radial-gradient(circle at 50% 92%, rgba(237, 169, 100, 0.08), transparent 22%);
+  backdrop-filter: blur(7px);
+}
+
+.slimepedia.visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.slimepedia-book {
+  position: relative;
+  width: min(100%, 58rem);
+  min-height: min(72vh, 30rem);
+  display: grid;
+  grid-template-columns: minmax(14rem, 0.88fr) minmax(18rem, 1.12fr);
+  gap: 0;
+  border: 1px solid rgba(216, 225, 237, 0.28);
+  border-radius: 24px;
+  overflow: hidden;
+  background:
+    linear-gradient(90deg, rgba(28, 43, 59, 0.94) 0, rgba(17, 29, 42, 0.9) 48%, rgba(9, 18, 29, 0.96) 50%, rgba(22, 34, 47, 0.94) 100%),
+    linear-gradient(180deg, rgba(238, 226, 208, 0.06), rgba(155, 209, 255, 0.02));
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.52),
+    inset 0 0 0 1px rgba(244, 229, 206, 0.04);
+}
+
+.slimepedia-book::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, transparent 47.8%, rgba(233, 219, 200, 0.08) 49.4%, rgba(7, 14, 23, 0.4) 50%, rgba(240, 229, 214, 0.07) 50.8%, transparent 52.4%);
+  pointer-events: none;
+}
+
+.slimepedia-page {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 0.9rem;
+  padding: 1.35rem 1.2rem 1.25rem;
+}
+
+.slimepedia-page--index {
+  background:
+    linear-gradient(180deg, rgba(21, 36, 51, 0.9), rgba(10, 19, 29, 0.92)),
+    linear-gradient(135deg, rgba(157, 214, 255, 0.08), transparent 42%);
+}
+
+.slimepedia-page--detail {
+  background:
+    linear-gradient(180deg, rgba(17, 29, 41, 0.84), rgba(9, 17, 28, 0.92)),
+    radial-gradient(circle at 18% 0%, rgba(237, 169, 100, 0.06), transparent 24%);
+}
+
+.slimepedia-close {
+  position: absolute;
+  top: 0.85rem;
+  right: 0.9rem;
+  z-index: 1;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: rgba(239, 222, 203, 0.84);
+  font: inherit;
+  font-size: 0.68rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.slimepedia-close:hover,
+.slimepedia-close:focus-visible {
+  color: rgba(246, 234, 221, 0.98);
+  outline: none;
+}
+
+.slimepedia-eyebrow,
+.slimepedia-copy,
+.slimepedia-title,
+.slimepedia-subtitle,
+.slimepedia-body,
+.slimepedia-note,
+.slimepedia-meta,
+.slimepedia-entry-name,
+.slimepedia-entry-tag,
+.slimepedia-traits,
+.slimepedia-stat,
+.slimepedia-btn-label {
+  margin: 0;
+}
+
+.slimepedia-eyebrow {
+  color: rgba(239, 222, 203, 0.72);
+  font-size: 0.68rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.slimepedia-page h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  letter-spacing: 0.08em;
+  text-transform: lowercase;
+  color: rgba(244, 248, 252, 0.96);
+}
+
+.slimepedia-copy {
+  color: rgba(208, 220, 232, 0.74);
+  font-size: 0.76rem;
+  line-height: 1.5;
+}
+
+.slimepedia-list {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.slimepedia-entry-btn {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  padding: 0.72rem 0.78rem;
+  border: 1px solid rgba(195, 210, 225, 0.22);
+  background:
+    linear-gradient(180deg, rgba(149, 208, 255, 0.1), rgba(27, 47, 67, 0.18)),
+    rgba(8, 17, 27, 0.76);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 120ms ease,
+    transform 120ms ease,
+    background 120ms ease;
+}
+
+.slimepedia-entry-btn:hover,
+.slimepedia-entry-btn:focus-visible {
+  border-color: rgba(238, 209, 178, 0.42);
+  background:
+    linear-gradient(180deg, rgba(170, 221, 255, 0.14), rgba(35, 57, 77, 0.22)),
+    rgba(8, 17, 27, 0.84);
+  transform: translateY(-1px);
+  outline: none;
+}
+
+.slimepedia-entry-btn.is-active {
+  border-color: rgba(244, 223, 198, 0.6);
+  box-shadow:
+    inset 0 0 0 1px rgba(250, 235, 216, 0.06),
+    0 0 18px rgba(156, 214, 255, 0.12);
+}
+
+.slimepedia-entry-btn.is-locked {
+  opacity: 0.84;
+}
+
+.slimepedia-sigil {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 999px;
+  box-shadow:
+    0 0 0 1px rgba(248, 246, 241, 0.2),
+    0 0 16px rgba(160, 213, 255, 0.16);
+}
+
+.slimepedia-sigil--blue {
+  background: linear-gradient(180deg, #edf5ff, #8eb4d0 58%, #35546f 100%);
+}
+
+.slimepedia-sigil--red {
+  background: linear-gradient(180deg, #fdeff2, #c88e9c 58%, #6f4956 100%);
+}
+
+.slimepedia-sigil--lantern {
+  background: linear-gradient(180deg, #fff4df, #ebb889 58%, #7a5b4a 100%);
+}
+
+.slimepedia-sigil--iceglass {
+  background: linear-gradient(180deg, #f0fdff, #8ed6ef 58%, #4c8cad 100%);
+}
+
+.slimepedia-sigil--apex {
+  background:
+    radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.94), transparent 24%),
+    linear-gradient(180deg, #fbffff, #dceef7 48%, #89abc0 100%);
+}
+
+.slimepedia-sigil--locked {
+  filter: saturate(0.2);
+  opacity: 0.7;
+}
+
+.slimepedia-entry-name {
+  color: rgba(244, 247, 251, 0.96);
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.slimepedia-entry-tag {
+  color: rgba(213, 223, 233, 0.64);
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  text-transform: lowercase;
+}
+
+.slimepedia-entry-trace {
+  color: rgba(238, 214, 189, 0.74);
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.slimepedia-detail {
+  display: grid;
+  gap: 0.95rem;
+}
+
+.slimepedia-title {
+  color: rgba(246, 249, 252, 0.98);
+  font-size: 1rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.slimepedia-subtitle {
+  color: rgba(240, 221, 200, 0.74);
+  font-size: 0.68rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.slimepedia-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.slimepedia-chip {
+  padding: 0.28rem 0.42rem;
+  border: 1px solid rgba(205, 218, 231, 0.22);
+  background: rgba(11, 20, 30, 0.48);
+  color: rgba(216, 226, 236, 0.74);
+  font-size: 0.64rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.slimepedia-body,
+.slimepedia-note {
+  color: rgba(217, 226, 235, 0.8);
+  font-size: 0.74rem;
+  line-height: 1.55;
+}
+
+.slimepedia-note {
+  padding: 0.72rem 0.78rem;
+  border: 1px solid rgba(205, 218, 231, 0.16);
+  background:
+    linear-gradient(180deg, rgba(154, 214, 255, 0.06), rgba(9, 18, 28, 0.3)),
+    rgba(8, 16, 26, 0.56);
+}
+
+.slimepedia-section-title {
+  color: rgba(238, 217, 196, 0.84);
+  font-size: 0.66rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.slimepedia-traits {
+  display: grid;
+  gap: 0.35rem;
+  padding-left: 1rem;
+  color: rgba(214, 223, 232, 0.76);
+  font-size: 0.72rem;
+  line-height: 1.45;
+}
+
+.slimepedia-journal-grid {
+  display: grid;
+  gap: 0.38rem;
+}
+
+.slimepedia-journal-row {
+  display: grid;
+  grid-template-columns: minmax(6.8rem, 8rem) minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+  padding: 0.44rem 0.5rem;
+  border: 1px solid rgba(205, 218, 231, 0.1);
+  background: rgba(8, 16, 26, 0.38);
+}
+
+.slimepedia-journal-label {
+  color: rgba(238, 217, 196, 0.72);
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.slimepedia-journal-value {
+  color: rgba(218, 227, 236, 0.8);
+  font-size: 0.7rem;
+  line-height: 1.45;
+}
+
+.slimepedia-stats {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.slimepedia-stat {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.slimepedia-stat-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  color: rgba(226, 232, 239, 0.74);
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.slimepedia-stat-meter {
+  overflow: hidden;
+  height: 0.45rem;
+  border: 1px solid rgba(205, 218, 231, 0.14);
+  background: rgba(5, 10, 17, 0.52);
+}
+
+.slimepedia-stat-fill {
+  height: 100%;
+  background: linear-gradient(90deg, rgba(151, 208, 255, 0.8), rgba(239, 173, 109, 0.58));
+}
+
+.slimepedia-stat-fill--apex {
+  background: linear-gradient(90deg, rgba(227, 245, 255, 0.9), rgba(156, 214, 255, 0.72));
+}
+
+.slimepedia-stat-fill--lantern {
+  background: linear-gradient(90deg, rgba(255, 235, 200, 0.92), rgba(240, 177, 107, 0.72));
+}
+
+.slimepedia-stat-fill--iceglass {
+  background: linear-gradient(90deg, rgba(222, 248, 255, 0.9), rgba(131, 208, 240, 0.72));
+}
+
+.slimepedia-stat-fill--social {
+  background: linear-gradient(90deg, rgba(211, 224, 240, 0.9), rgba(246, 207, 172, 0.68));
 }
 
 .hud {
@@ -123,10 +710,10 @@ body::after {
   display: grid;
   gap: 0.45rem;
   padding: 0.7rem 0.8rem 0.8rem;
-  border: 2px solid rgba(176, 220, 255, 0.38);
+  border: 2px solid rgba(191, 208, 223, 0.42);
   background:
     linear-gradient(180deg, rgba(18, 36, 54, 0.94), rgba(7, 15, 24, 0.96)),
-    linear-gradient(90deg, rgba(153, 207, 255, 0.06), rgba(153, 207, 255, 0));
+    linear-gradient(90deg, rgba(153, 207, 255, 0.06), rgba(236, 174, 112, 0.08), rgba(153, 207, 255, 0));
   box-shadow:
     0 0 0 2px rgba(5, 10, 16, 0.72),
     0 12px 24px rgba(0, 0, 0, 0.34);
@@ -143,8 +730,8 @@ body::after {
 
 .hud-label {
   margin: 0;
-  color: rgba(205, 230, 255, 0.86);
-  font-size: 0.7rem;
+  color: rgba(239, 221, 201, 0.88);
+  font-size: 13px;
 }
 
 .hud-buttons {
@@ -153,37 +740,81 @@ body::after {
   gap: 0.45rem;
 }
 
+.hud-subpanel {
+  display: grid;
+  gap: 0.32rem;
+}
+
+.hud-label--small {
+  color: rgba(207, 220, 233, 0.68);
+  font-size: 13px;
+}
+
+.hud-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
 .hud-btn {
   flex: 1 1 9.5rem;
   min-height: 2.5rem;
   padding: 0.55rem 0.75rem;
-  border: 2px solid rgba(180, 224, 255, 0.34);
+  border: 2px solid rgba(199, 208, 219, 0.36);
   background:
-    linear-gradient(180deg, rgba(133, 184, 228, 0.18), rgba(53, 90, 126, 0.18)),
+    linear-gradient(180deg, rgba(133, 184, 228, 0.16), rgba(53, 90, 126, 0.18)),
+    linear-gradient(90deg, rgba(237, 169, 100, 0.08), rgba(237, 169, 100, 0)),
     rgba(7, 16, 26, 0.92);
   color: var(--ink);
-  font-size: 0.72rem;
+  font-size: 13px;
   cursor: pointer;
   box-shadow:
     inset 0 -2px 0 rgba(0, 0, 0, 0.34),
     inset 0 2px 0 rgba(255, 255, 255, 0.04);
 }
 
+.hud-btn--chip {
+  flex: 1 1 6.4rem;
+  min-height: 2rem;
+  padding: 0.38rem 0.55rem;
+  border-color: rgba(166, 192, 218, 0.26);
+  background:
+    linear-gradient(180deg, rgba(95, 132, 168, 0.16), rgba(34, 55, 77, 0.2)),
+    linear-gradient(90deg, rgba(157, 215, 255, 0.04), rgba(157, 215, 255, 0)),
+    rgba(5, 12, 19, 0.9);
+  color: rgba(229, 238, 246, 0.72);
+  font-size: 13px;
+}
+
 .hud-btn:hover,
 .hud-btn:focus-visible {
-  border-color: rgba(216, 240, 255, 0.54);
+  border-color: rgba(238, 206, 171, 0.6);
   background:
-    linear-gradient(180deg, rgba(152, 210, 255, 0.24), rgba(59, 99, 138, 0.24)),
+    linear-gradient(180deg, rgba(152, 210, 255, 0.2), rgba(59, 99, 138, 0.24)),
+    linear-gradient(90deg, rgba(237, 169, 100, 0.14), rgba(237, 169, 100, 0.02)),
     rgba(7, 16, 26, 0.96);
   outline: none;
 }
 
 .hud-btn.is-active {
-  border-color: rgba(224, 244, 255, 0.72);
+  border-color: rgba(242, 212, 181, 0.76);
   box-shadow:
     inset 0 -2px 0 rgba(0, 0, 0, 0.34),
-    0 0 0 1px rgba(190, 229, 255, 0.12),
-    0 0 16px rgba(132, 193, 245, 0.16);
+    0 0 0 1px rgba(255, 221, 186, 0.12),
+    0 0 18px rgba(237, 169, 100, 0.18);
+}
+
+.hud-btn--chip.is-active {
+  border-color: rgba(176, 224, 255, 0.66);
+  background:
+    linear-gradient(180deg, rgba(111, 170, 214, 0.26), rgba(42, 74, 103, 0.28)),
+    linear-gradient(90deg, rgba(238, 206, 171, 0.12), rgba(238, 206, 171, 0.02)),
+    rgba(7, 16, 26, 0.96);
+  color: rgba(243, 248, 252, 0.92);
+  box-shadow:
+    inset 0 -2px 0 rgba(0, 0, 0, 0.34),
+    0 0 0 1px rgba(167, 218, 255, 0.14),
+    0 0 18px rgba(127, 199, 255, 0.16);
 }
 
 .hud-btn:disabled {
@@ -193,69 +824,38 @@ body::after {
 
 .hud-hint {
   margin: 0;
-  color: rgba(195, 224, 248, 0.72);
-  font-size: 0.66rem;
+  color: rgba(219, 224, 231, 0.72);
+  font-size: 13px;
+  line-height: 1.5;
+  text-transform: none;
 }
 
 .eyebrow {
   margin: 0;
-  font-size: 0.82rem;
-  letter-spacing: 0.28em;
+  font-size: 13px;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: var(--mist);
+  color: rgba(238, 214, 190, 0.72);
 }
 
 .menu h1 {
   margin: 0;
-  font-size: clamp(2.6rem, 8vw, 5.8rem);
-  line-height: 0.95;
-  letter-spacing: 0.06em;
+  font-size: 13px;
+  line-height: 1.3;
+  letter-spacing: 0.3em;
   text-transform: lowercase;
   text-shadow:
-    0 0 24px rgba(112, 177, 237, 0.34),
+    0 0 24px rgba(112, 177, 237, 0.28),
+    0 0 16px rgba(237, 169, 100, 0.12),
     0 8px 30px rgba(0, 0, 0, 0.55);
 }
 
 .pitch {
-  width: min(34rem, 100%);
-  margin: 0 auto;
-  color: var(--mist);
-  font-size: clamp(1rem, 2vw, 1.15rem);
-  line-height: 1.55;
-}
-
-#start-btn {
-  justify-self: center;
-  min-width: 12.5rem;
-  padding: 0.9rem 1.3rem;
-  border: 1px solid rgba(177, 224, 255, 0.32);
-  border-radius: 999px;
-  background:
-    linear-gradient(180deg, rgba(132, 200, 255, 0.22), rgba(51, 106, 153, 0.22)),
-    rgba(4, 14, 24, 0.88);
-  color: var(--ink);
-  font: inherit;
-  font-size: 1rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  cursor: pointer;
-  box-shadow:
-    0 12px 35px rgba(0, 0, 0, 0.35),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.04);
-  transition:
-    transform 140ms ease,
-    border-color 140ms ease,
-    box-shadow 140ms ease;
-}
-
-#start-btn:hover,
-#start-btn:focus-visible {
-  transform: translateY(-2px);
-  border-color: rgba(196, 235, 255, 0.5);
-  box-shadow:
-    0 18px 42px rgba(0, 0, 0, 0.4),
-    0 0 24px rgba(126, 188, 245, 0.18);
-  outline: none;
+  width: 100%;
+  margin: 0;
+  color: rgba(222, 229, 237, 0.78);
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 .controls {
@@ -263,41 +863,59 @@ body::after {
   padding: 0;
   list-style: none;
   display: grid;
-  gap: 0.65rem;
-  justify-self: center;
-  width: min(28rem, 100%);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  width: 100%;
 }
 
 .controls li {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.78rem 1rem;
-  border: 1px solid var(--panel-edge);
-  border-radius: 14px;
-  background: var(--panel);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.02);
-}
-
-.controls li span:first-child {
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.controls li span:last-child {
-  color: var(--mist);
+  padding: 0.7rem 0.78rem;
+  border: 1px solid rgba(190, 205, 220, 0.14);
+  background:
+    linear-gradient(180deg, rgba(148, 205, 255, 0.04), rgba(18, 30, 44, 0.12)),
+    rgba(7, 14, 23, 0.56);
+  color: rgba(214, 222, 231, 0.74);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  line-height: 1.45;
+  text-transform: lowercase;
 }
 
 .status-line {
   margin: 0;
-  color: rgba(214, 236, 255, 0.72);
+  color: rgba(224, 229, 236, 0.76);
   font-family: "JetBrains Mono", monospace;
-  font-size: 0.74rem;
+  font-size: 13px;
   letter-spacing: 0.04em;
   text-transform: lowercase;
   text-align: center;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
+  text-shadow:
+    0 2px 12px rgba(0, 0, 0, 0.45),
+    0 0 14px rgba(237, 169, 100, 0.08);
+}
+
+.slimepedia-close,
+.slimepedia-eyebrow,
+.slimepedia-page h2,
+.slimepedia-copy,
+.slimepedia-entry-name,
+.slimepedia-entry-tag,
+.slimepedia-entry-trace,
+.slimepedia-title,
+.slimepedia-subtitle,
+.slimepedia-chip,
+.slimepedia-body,
+.slimepedia-note,
+.slimepedia-section-title,
+.slimepedia-traits,
+.slimepedia-journal-label,
+.slimepedia-journal-value,
+.slimepedia-stat-labels,
+.menu-section-title,
+.menu-footnote,
+.settings-label,
+.settings-meta {
+  font-size: 13px;
 }
 
 @media (max-width: 720px) {
@@ -311,8 +929,23 @@ body::after {
     border-radius: 18px;
   }
 
-  .controls li {
-    font-size: 0.88rem;
+  .menu-card {
+    width: 100%;
+  }
+
+  .menu-actions,
+  .controls {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .menu-btn--chip {
+    width: 100%;
+    justify-self: stretch;
   }
 
   .hud {
@@ -325,5 +958,26 @@ body::after {
 
   .hud-btn {
     flex-basis: 100%;
+  }
+
+  .hud-btn--chip {
+    flex-basis: 8rem;
+  }
+
+  .slimepedia {
+    padding: 0.55rem;
+  }
+
+  .slimepedia-book {
+    min-height: auto;
+    grid-template-columns: 1fr;
+  }
+
+  .slimepedia-book::before {
+    display: none;
+  }
+
+  .slimepedia-page {
+    padding: 1rem 0.95rem;
   }
 }
