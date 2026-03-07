@@ -703,6 +703,15 @@ body::after {
   display: flex;
   justify-content: center;
   width: 100%;
+  transition:
+    opacity 140ms ease,
+    transform 140ms ease;
+}
+
+.hud.hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px);
 }
 
 .hud-panel {

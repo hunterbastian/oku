@@ -15,6 +15,7 @@
   const fullscreenSettingButton = document.getElementById("fullscreen-setting-btn");
   const settingsBackButton = document.getElementById("settings-back-btn");
   const statusLine = document.getElementById("status-line");
+  const hud = document.querySelector(".hud");
   const cameraToggleButton = document.getElementById("camera-toggle-btn");
   const despawnButton = document.getElementById("despawn-btn");
   const respawnButton = document.getElementById("respawn-btn");
@@ -3525,6 +3526,10 @@
           : `${activeOverlays.length} overlay${activeOverlays.length === 1 ? "" : "s"} live`
         : "observer overlays muted";
     let nextCameraLabel = "Free Camera";
+
+    if (hud) {
+      hud.classList.toggle("hidden", state.mode === "menu");
+    }
 
     if (availableTargets.length) {
       if (freeCamera) {

@@ -38,6 +38,14 @@ await page.waitForTimeout(400);
 await page.keyboard.press("Enter");
 await page.waitForTimeout(150);
 
+const readState = async () =>
+  page.evaluate(() => {
+    if (typeof window.render_game_to_text === "function") {
+      return window.render_game_to_text();
+    }
+    return null;
+  });
+
 const startState = await page.evaluate(() => {
   if (typeof window.render_game_to_text === "function") {
     return window.render_game_to_text();
@@ -58,14 +66,6 @@ if (mode === "wander") {
 }
 
 if (mode === "hud") {
-  const readState = async () =>
-    page.evaluate(() => {
-      if (typeof window.render_game_to_text === "function") {
-        return window.render_game_to_text();
-      }
-      return null;
-    });
-
   await page.click("#camera-toggle-btn");
   await page.waitForTimeout(80);
 
@@ -95,6 +95,190 @@ if (mode === "hud") {
   await page.waitForTimeout(80);
 }
 
+if (mode === "drag") {
+  await page.click("#camera-toggle-btn");
+  await page.waitForTimeout(80);
+
+  const freeState = await readState();
+  if (freeState) {
+    fs.writeFileSync(path.join(outputDir, "hud-state-free.json"), freeState);
+  }
+
+  const canvas = page.locator("#game-canvas");
+  const box = await canvas.boundingBox();
+  if (!box) {
+    throw new Error("Could not resolve #game-canvas bounds for drag capture.");
+  }
+
+  const startX = box.x + box.width * 0.58;
+  const startY = box.y + box.height * 0.48;
+  const endX = startX + 140;
+  const endY = startY + 96;
+
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(endX, endY, { steps: 12 });
+  await page.mouse.up();
+  await page.waitForTimeout(80);
+
+  const dragState = await readState();
+  if (dragState) {
+    fs.writeFileSync(path.join(outputDir, "hud-state-drag.json"), dragState);
+  }
+}
+
+if (mode === "hover") {
+  const canvas = page.locator("#game-canvas");
+  const box = await canvas.boundingBox();
+  if (!box) {
+    throw new Error("Could not resolve #game-canvas bounds for hover capture.");
+  }
+
+  const playerX = box.x + box.width * 0.5;
+  const playerY = box.y + box.height * 0.58;
+  await page.mouse.move(playerX, playerY);
+  await page.waitForTimeout(90);
+
+  const playerHoverState = await readState();
+  if (playerHoverState) {
+    fs.writeFileSync(path.join(outputDir, "hover-state-player.json"), playerHoverState);
+  }
+
+  const groundX = box.x + box.width * 0.64;
+  const groundY = box.y + box.height * 0.72;
+  await page.mouse.move(groundX, groundY);
+  await page.waitForTimeout(90);
+
+  const groundHoverState = await readState();
+  if (groundHoverState) {
+    fs.writeFileSync(path.join(outputDir, "hover-state-ground.json"), groundHoverState);
+  }
+}
+
+if (mode === "slide") {
+  const maxSteps = 40;
+  let slideState = null;
+
+  for (let step = 0; step < maxSteps; step += 1) {
+    await page.evaluate(async () => {
+      if (typeof window.advanceTime === "function") {
+        await window.advanceTime(420);
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 420));
+    });
+
+    const stateText = await readState();
+    if (!stateText) {
+      continue;
+    }
+
+    let parsed;
+    try {
+      parsed = JSON.parse(stateText);
+    } catch {
+      parsed = null;
+    }
+
+    if (
+      parsed &&
+      ((parsed.player && (parsed.player.sliding || parsed.player.surface === "frozen lake")) ||
+        (parsed.wanderer && (parsed.wanderer.sliding || parsed.wanderer.surface === "frozen lake")))
+    ) {
+      slideState = stateText;
+      break;
+    }
+  }
+
+  if (slideState) {
+    fs.writeFileSync(path.join(outputDir, "slide-state.json"), slideState);
+  }
+}
+
+if (mode === "ambient") {
+  const maxSteps = 12;
+  let ambientState = null;
+
+  for (let step = 0; step < maxSteps; step += 1) {
+    await page.evaluate(async () => {
+      if (typeof window.advanceTime === "function") {
+        await window.advanceTime(360);
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 360));
+    });
+
+    const stateText = await readState();
+    if (!stateText) {
+      continue;
+    }
+
+    let parsed;
+    try {
+      parsed = JSON.parse(stateText);
+    } catch {
+      parsed = null;
+    }
+
+    if (
+      parsed &&
+      parsed.ambient &&
+      (parsed.ambient.shrinesAwake > 0 || parsed.ambient.lampFlares > 0 || parsed.ambient.crystalsAwake > 0)
+    ) {
+      ambientState = stateText;
+      break;
+    }
+  }
+
+  if (!ambientState) {
+    ambientState = await readState();
+  }
+
+  if (ambientState) {
+    fs.writeFileSync(path.join(outputDir, "ambient-state.json"), ambientState);
+  }
+}
+
+if (mode === "tracks") {
+  const maxSteps = 18;
+  let trackState = null;
+
+  for (let step = 0; step < maxSteps; step += 1) {
+    await page.evaluate(async () => {
+      if (typeof window.advanceTime === "function") {
+        await window.advanceTime(380);
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 380));
+    });
+
+    const stateText = await readState();
+    if (!stateText) {
+      continue;
+    }
+
+    let parsed;
+    try {
+      parsed = JSON.parse(stateText);
+    } catch {
+      parsed = null;
+    }
+
+    if (parsed && parsed.tracks && parsed.tracks.count >= 6 && parsed.tracks.nearby >= 2 && parsed.tracks.slime >= 1) {
+      trackState = stateText;
+      break;
+    }
+  }
+
+  if (!trackState) {
+    trackState = await readState();
+  }
+
+  if (trackState) {
+    fs.writeFileSync(path.join(outputDir, "track-state.json"), trackState);
+  }
+}
+
 await page.evaluate(async (duration) => {
   if (typeof window.advanceTime === "function") {
     await window.advanceTime(duration);
@@ -105,7 +289,7 @@ await page.evaluate(async (duration) => {
 
 const shotPath = path.join(outputDir, "fog-shot.png");
 const canvasBase64 =
-  mode === "hud"
+  mode === "hud" || mode === "drag" || mode === "hover" || mode === "slide"
     ? ""
     : await page.evaluate(() => {
         let best = null;
