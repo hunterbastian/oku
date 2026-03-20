@@ -98,18 +98,22 @@
     mountainBands: [],
     fogBanks: [],
     snowflakes: [],
+    footprints: [],
+    snowParticles: [],
     keys: Object.create(null),
     player: {
       active: true,
       x: 0,
       y: 0,
       z: 0,
+      prevZ: 0,
       facing: 0,
       stride: 0,
       lantern: 0,
       pauseTimer: 0,
       retargetTimer: 0,
       stuckTimer: 0,
+      stepAccum: 0,
       mode: "idle",
       target: null,
       intent: "idle",
@@ -121,12 +125,14 @@
       x: 0,
       y: 0,
       z: 0,
+      prevZ: 0,
       facing: 0,
       stride: 0,
       lantern: 0,
       pauseTimer: 0,
       retargetTimer: 0,
       stuckTimer: 0,
+      stepAccum: 0,
       mode: "idle",
       target: null,
       intent: "idle",
@@ -170,6 +176,8 @@
     state.camera.y = state.player.y;
     state.camera.z = state.player.z;
     state.snowflakes = createSnowflakes(340);
+    state.footprints = [];
+    state.snowParticles = [];
     state.stars = createStars(64);
     state.mountainBands = createMountainBands();
     state.fogBanks = createFogBanks();
@@ -189,12 +197,14 @@
     state.player.x = spawn.x;
     state.player.y = spawn.y;
     state.player.z = spawn.z;
+    state.player.prevZ = spawn.z;
     state.player.facing = spawn.facing;
     state.player.stride = 0;
     state.player.lantern = 0;
     state.player.pauseTimer = 0.85;
     state.player.retargetTimer = 0.25;
     state.player.stuckTimer = 0;
+    state.player.stepAccum = 0;
     state.player.mode = "wandering";
     state.player.target = null;
     state.player.intent = "settling";
@@ -212,12 +222,14 @@
     state.wanderer.x = spawn.x;
     state.wanderer.y = spawn.y;
     state.wanderer.z = spawn.z;
+    state.wanderer.prevZ = spawn.z;
     state.wanderer.facing = spawn.facing;
     state.wanderer.stride = 0;
     state.wanderer.lantern = 0.18;
     state.wanderer.pauseTimer = 0.8;
     state.wanderer.retargetTimer = 0.25;
     state.wanderer.stuckTimer = 0;
+    state.wanderer.stepAccum = 0;
     state.wanderer.mode = "wandering";
     state.wanderer.target = null;
     state.wanderer.intent = "settling";
@@ -510,13 +522,17 @@
     if (state.mode === "playing") {
       if (state.player.active) {
         updatePlayer(dt);
+        updateActorSnow(state.player, dt);
       }
       if (state.wanderer.active) {
         updateWanderer(dt);
+        updateActorSnow(state.wanderer, dt);
       }
       updateSlimes(dt);
       updateCamera(dt);
       updateMapProps(dt);
+      updateFootprints(dt);
+      updateSnowParticles(dt);
       updateStatusLine();
     }
 
@@ -987,6 +1003,104 @@
     }
   }
 
+  function updateActorSnow(actor, dt) {
+    const tile = getTile(Math.floor(actor.x), Math.floor(actor.y));
+    const onSnow = tile && tile.type === "snow";
+    const isMoving = actor.mode === "wandering" || actor.mode === "rerouting";
+
+    // Footprints while walking on snow
+    if (onSnow && isMoving) {
+      actor.stepAccum += dt * 3.8;
+      if (actor.stepAccum >= 1) {
+        actor.stepAccum -= 1;
+        // Alternate left/right foot offset perpendicular to facing
+        const side = (state.footprints.length % 2 === 0) ? 1 : -1;
+        const perpX = Math.cos(actor.facing + Math.PI * 0.5) * 0.06 * side;
+        const perpY = Math.sin(actor.facing + Math.PI * 0.5) * 0.06 * side;
+        state.footprints.push({
+          x: actor.x + perpX,
+          y: actor.y + perpY,
+          z: actor.z,
+          facing: actor.facing,
+          age: 0,
+          maxAge: 12 + Math.random() * 6,
+        });
+        // Cap footprints
+        if (state.footprints.length > 120) {
+          state.footprints.shift();
+        }
+      }
+    } else {
+      actor.stepAccum = 0;
+    }
+
+    // Kicked-up snow particles while walking
+    if (onSnow && isMoving && Math.random() < 0.35) {
+      const spread = 0.12;
+      for (let i = 0; i < 2; i += 1) {
+        state.snowParticles.push({
+          x: actor.x + (Math.random() - 0.5) * spread,
+          y: actor.y + (Math.random() - 0.5) * spread,
+          z: actor.z,
+          vx: -Math.cos(actor.facing) * (0.3 + Math.random() * 0.5) + (Math.random() - 0.5) * 0.4,
+          vy: -Math.sin(actor.facing) * (0.3 + Math.random() * 0.5) + (Math.random() - 0.5) * 0.4,
+          vz: 0.8 + Math.random() * 1.2,
+          age: 0,
+          maxAge: 0.4 + Math.random() * 0.35,
+          size: Math.random() > 0.6 ? 2 : 1,
+        });
+      }
+    }
+
+    // Landing puff when dropping height
+    const heightDrop = actor.prevZ - actor.z;
+    if (onSnow && heightDrop > 0.3) {
+      const puffCount = Math.min(12, Math.floor(heightDrop * 8));
+      for (let i = 0; i < puffCount; i += 1) {
+        const angle = (i / puffCount) * Math.PI * 2 + Math.random() * 0.4;
+        const speed = 0.5 + Math.random() * 1.0 + heightDrop * 0.6;
+        state.snowParticles.push({
+          x: actor.x,
+          y: actor.y,
+          z: actor.z,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          vz: 1.2 + Math.random() * 1.8,
+          age: 0,
+          maxAge: 0.5 + Math.random() * 0.4,
+          size: Math.random() > 0.5 ? 2 : 1,
+        });
+      }
+    }
+    actor.prevZ = actor.z;
+  }
+
+  function updateFootprints(dt) {
+    for (let i = state.footprints.length - 1; i >= 0; i -= 1) {
+      state.footprints[i].age += dt;
+      if (state.footprints[i].age >= state.footprints[i].maxAge) {
+        state.footprints.splice(i, 1);
+      }
+    }
+  }
+
+  function updateSnowParticles(dt) {
+    for (let i = state.snowParticles.length - 1; i >= 0; i -= 1) {
+      const p = state.snowParticles[i];
+      p.age += dt;
+      if (p.age >= p.maxAge) {
+        state.snowParticles.splice(i, 1);
+        continue;
+      }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vz -= 4.5 * dt;
+      p.z += p.vz * dt;
+      p.vx *= 0.96;
+      p.vy *= 0.96;
+    }
+  }
+
   function updateSnowflakes(dt) {
     const fallBoost = 0.96 + Math.sin(state.time * 0.7) * 0.06 + Math.cos(state.time * 0.34) * 0.04;
 
@@ -1249,7 +1363,9 @@
       }
     }
 
+    drawFootprints(camera);
     drawActors(camera);
+    drawSnowParticles(camera);
   }
 
   function drawTile(tile, projected) {
@@ -1593,6 +1709,67 @@
 
     ctx.fillStyle = `rgba(76, 102, 118, ${0.26 + glowStrength * 0.12})`;
     ctx.fillRect(Math.round(baseX - 2), Math.round(baseY + 1), 4, 1);
+  }
+
+  function drawFootprints(camera) {
+    if (state.footprints.length === 0) return;
+
+    for (const fp of state.footprints) {
+      const projected = projectTile(fp.x, fp.y, fp.z, camera);
+      if (projected.x < -20 || projected.x > WIDTH + 20 || projected.y < -20 || projected.y > HEIGHT + 20) {
+        continue;
+      }
+
+      const fade = 1 - fp.age / fp.maxAge;
+      const alpha = fade * 0.22;
+      if (alpha < 0.01) continue;
+
+      const px = Math.round(projected.x);
+      const py = Math.round(projected.y);
+
+      // Small dark indentation — 2 pixel dots offset by facing
+      const along = 0.8;
+      const dx = Math.round(Math.cos(fp.facing) * along);
+      const dy = Math.round(Math.sin(fp.facing) * along * 0.5);
+
+      ctx.fillStyle = `rgba(30, 55, 75, ${alpha})`;
+      ctx.fillRect(px - dx, py - dy, 2, 1);
+      ctx.fillRect(px + dx, py + dy, 2, 1);
+
+      // Subtle rim highlight (displaced snow)
+      const rimAlpha = fade * 0.1;
+      ctx.fillStyle = `rgba(220, 240, 255, ${rimAlpha})`;
+      ctx.fillRect(px - dx + 1, py - dy - 1, 1, 1);
+      ctx.fillRect(px + dx + 1, py + dy - 1, 1, 1);
+    }
+  }
+
+  function drawSnowParticles(camera) {
+    if (state.snowParticles.length === 0) return;
+
+    for (const p of state.snowParticles) {
+      const projected = projectTile(p.x, p.y, p.z, camera);
+      // Particles float above ground — subtract vz height
+      const py = projected.y - Math.max(0, p.vz) * 3;
+      if (projected.x < -10 || projected.x > WIDTH + 10 || py < -10 || py > HEIGHT + 10) {
+        continue;
+      }
+
+      const fade = 1 - p.age / p.maxAge;
+      const alpha = fade * 0.65;
+
+      const px = Math.round(projected.x);
+      const pyR = Math.round(py);
+
+      ctx.fillStyle = `rgba(220, 240, 255, ${alpha})`;
+      ctx.fillRect(px, pyR, p.size, p.size);
+
+      // Brighter core for larger particles
+      if (p.size > 1 && fade > 0.3) {
+        ctx.fillStyle = `rgba(245, 252, 255, ${alpha * 0.5})`;
+        ctx.fillRect(px, pyR, 1, 1);
+      }
+    }
   }
 
   function drawActors(camera) {
