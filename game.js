@@ -17,6 +17,7 @@
   const WORLD_SIZE = 64;
   const FIXED_STEP = 1 / 60;
   const MAX_REAL_DT = 1 / 20;
+  const CYCLE_DURATION = 300;
 
   ctx.imageSmoothingEnabled = false;
 
@@ -1035,13 +1036,37 @@
   }
 
   function drawSky() {
+    const phase = getDayPhase();
+    const d = phase.daylight;
+    const w = phase.warmth;
+
+    // Night → day sky colors
+    const skyTop = lerpColor("#07111b", "#2a3a52", d);
+    const skyMid = lerpColor("#10253b", "#4a6882", d);
+    const skyBottom = lerpColor("#15324a", "#7a9ab8", d);
+
+    // Warm horizon tint during dawn/dusk
+    const horizonWarm = w > 0 ? lerpColor(skyBottom, "#c4714a", w * 0.55) : skyBottom;
+
     const gradient = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-    gradient.addColorStop(0, palette.skyTop);
-    gradient.addColorStop(0.62, "#10253b");
-    gradient.addColorStop(1, palette.skyBottom);
+    gradient.addColorStop(0, skyTop);
+    gradient.addColorStop(0.62, skyMid);
+    gradient.addColorStop(1, horizonWarm);
 
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    // Dawn/dusk horizon glow
+    if (w > 0.01) {
+      const glowColor = phase.dawn > phase.dusk
+        ? `rgba(210, 130, 80, ${w * 0.14})`
+        : `rgba(180, 100, 120, ${w * 0.14})`;
+      const hGlow = ctx.createLinearGradient(0, HEIGHT * 0.55, 0, HEIGHT);
+      hGlow.addColorStop(0, "rgba(0,0,0,0)");
+      hGlow.addColorStop(1, glowColor);
+      ctx.fillStyle = hGlow;
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    }
 
     drawStars();
     drawMoon();
@@ -1049,25 +1074,36 @@
   }
 
   function drawStars() {
+    const phase = getDayPhase();
+    const nightFade = 1 - phase.daylight;
+    if (nightFade < 0.05) return;
+
     for (const star of state.stars) {
       const twinkle = 0.35 + Math.sin(state.time * star.speed + star.phase) * 0.2;
-      ctx.fillStyle = `rgba(208, 233, 255, ${0.28 + twinkle})`;
+      ctx.fillStyle = `rgba(208, 233, 255, ${(0.28 + twinkle) * nightFade})`;
       ctx.fillRect(star.x, star.y, star.size, star.size);
     }
   }
 
   function drawMoon() {
-    const moonX = WIDTH * 0.77;
-    const moonY = HEIGHT * 0.16;
+    const phase = getDayPhase();
+    const nightFade = 1 - phase.daylight * 0.7;
 
+    // Moon arcs across the sky: higher at midnight, lower toward horizons
+    const arc = Math.sin(phase.t * Math.PI * 2) * 0.08;
+    const moonX = WIDTH * 0.77;
+    const moonY = HEIGHT * (0.16 + arc);
+
+    const glowAlpha = 0.46 * nightFade;
     const glow = ctx.createRadialGradient(moonX, moonY, 0, moonX, moonY, 52);
-    glow.addColorStop(0, "rgba(195, 229, 255, 0.46)");
+    glow.addColorStop(0, `rgba(195, 229, 255, ${glowAlpha})`);
     glow.addColorStop(1, "rgba(195, 229, 255, 0)");
     ctx.fillStyle = glow;
     ctx.beginPath();
     ctx.arc(moonX, moonY, 52, 0, Math.PI * 2);
     ctx.fill();
 
+    ctx.globalAlpha = nightFade;
     ctx.fillStyle = palette.moon;
     ctx.beginPath();
     ctx.arc(moonX, moonY, 20, 0, Math.PI * 2);
@@ -1077,9 +1113,15 @@
     ctx.beginPath();
     ctx.arc(moonX + 6, moonY - 3, 17, 0, Math.PI * 2);
     ctx.fill();
+    ctx.globalAlpha = 1;
   }
 
   function drawAurora() {
+    const phase = getDayPhase();
+    // Aurora strongest at deep night, fades during day
+    const intensity = Math.pow(1 - phase.daylight, 1.5);
+    if (intensity < 0.02) return;
+
     const baseY = 86 + Math.sin(state.time * 0.18) * 4;
     ctx.save();
     ctx.globalCompositeOperation = "screen";
@@ -1095,9 +1137,13 @@
       ctx.lineTo(-20, -20);
       ctx.closePath();
 
+      const baseAlpha = (0.05 + band * 0.02) * intensity;
+      // Add subtle green/purple shift at peak night
+      const r = Math.round(111 - 30 * intensity);
+      const g = Math.round(198 + 20 * intensity);
       const gradient = ctx.createLinearGradient(0, baseY, 0, baseY + 120);
-      gradient.addColorStop(0, `rgba(111, 198, 255, ${0.05 + band * 0.02})`);
-      gradient.addColorStop(1, "rgba(111, 198, 255, 0)");
+      gradient.addColorStop(0, `rgba(${r}, ${g}, 255, ${baseAlpha})`);
+      gradient.addColorStop(1, `rgba(${r}, ${g}, 255, 0)`);
       ctx.fillStyle = gradient;
       ctx.fill();
     }
@@ -1107,8 +1153,25 @@
 
   function drawMountainBands() {
     const scroll = (state.player.x + state.player.y) * 0.5;
+    const phase = getDayPhase();
+    const d = phase.daylight;
+    const w = phase.warmth;
 
-    for (const band of state.mountainBands) {
+    // Day mountain colors are lighter/bluer
+    const dayColors = [
+      "rgba(40, 56, 72, 0.7)",
+      "rgba(52, 74, 92, 0.65)",
+      "rgba(68, 96, 118, 0.55)",
+    ];
+    // Dawn/dusk warm tinted mountain colors
+    const warmColors = [
+      "rgba(52, 32, 38, 0.85)",
+      "rgba(62, 42, 48, 0.8)",
+      "rgba(82, 56, 64, 0.7)",
+    ];
+
+    for (let i = 0; i < state.mountainBands.length; i += 1) {
+      const band = state.mountainBands[i];
       ctx.beginPath();
       ctx.moveTo(-20, HEIGHT);
       for (let index = 0; index < band.points.length; index += 1) {
@@ -1119,8 +1182,28 @@
       }
       ctx.lineTo(WIDTH + 20, HEIGHT);
       ctx.closePath();
-      ctx.fillStyle = band.color;
-      ctx.fill();
+
+      // Blend between night, day, and warm colors
+      if (w > 0.01) {
+        ctx.fillStyle = warmColors[i] || band.color;
+        ctx.globalAlpha = w;
+        ctx.fill();
+        ctx.fillStyle = band.color;
+        ctx.globalAlpha = 1 - d - w * 0.5;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      } else if (d > 0.01) {
+        ctx.fillStyle = dayColors[i] || band.color;
+        ctx.globalAlpha = d;
+        ctx.fill();
+        ctx.fillStyle = band.color;
+        ctx.globalAlpha = 1 - d;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      } else {
+        ctx.fillStyle = band.color;
+        ctx.fill();
+      }
     }
   }
 
@@ -1888,15 +1971,22 @@
   }
 
   function drawSnowVeil() {
-    const veilAlpha = 0.014 + Math.abs(state.wind) * 0.004;
+    const phase = getDayPhase();
+    const veilAlpha = (0.014 + Math.abs(state.wind) * 0.004) * (1 + phase.daylight * 0.5);
+    const w = phase.warmth;
+
+    // Shift veil color warm at dawn/dusk
+    const vr = Math.round(228 + w * 20);
+    const vg = Math.round(244 - w * 20);
+    const vb = Math.round(255 - w * 40);
 
     ctx.save();
     ctx.globalCompositeOperation = "screen";
 
     const veil = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-    veil.addColorStop(0, "rgba(228, 244, 255, 0)");
-    veil.addColorStop(0.45, `rgba(228, 244, 255, ${veilAlpha * 0.45})`);
-    veil.addColorStop(1, `rgba(228, 244, 255, ${veilAlpha})`);
+    veil.addColorStop(0, `rgba(${vr}, ${vg}, ${vb}, 0)`);
+    veil.addColorStop(0.45, `rgba(${vr}, ${vg}, ${vb}, ${veilAlpha * 0.45})`);
+    veil.addColorStop(1, `rgba(${vr}, ${vg}, ${vb}, ${veilAlpha})`);
     ctx.fillStyle = veil;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
@@ -1974,24 +2064,41 @@
   }
 
   function drawAtmosphere() {
+    const phase = getDayPhase();
+    const d = phase.daylight;
+    const w = phase.warmth;
+
+    // Vignette: lighter during day
+    const vignetteAlpha = 0.4 - d * 0.2;
     const vignette = ctx.createRadialGradient(WIDTH / 2, HEIGHT / 2, 40, WIDTH / 2, HEIGHT / 2, HEIGHT * 0.72);
     vignette.addColorStop(0, "rgba(0, 0, 0, 0)");
-    vignette.addColorStop(1, "rgba(0, 0, 0, 0.4)");
+    vignette.addColorStop(1, `rgba(0, 0, 0, ${vignetteAlpha})`);
     ctx.fillStyle = vignette;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
+    // Mist: brighter during day
+    const mistAlpha = 0.12 + d * 0.06;
     const mist = ctx.createLinearGradient(0, HEIGHT * 0.42, 0, HEIGHT);
     mist.addColorStop(0, "rgba(150, 198, 232, 0)");
-    mist.addColorStop(1, "rgba(150, 198, 232, 0.12)");
+    mist.addColorStop(1, `rgba(150, 198, 232, ${mistAlpha})`);
     ctx.fillStyle = mist;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
     const lowFog = ctx.createLinearGradient(0, HEIGHT * 0.5, 0, HEIGHT);
     lowFog.addColorStop(0, "rgba(115, 168, 208, 0)");
-    lowFog.addColorStop(0.68, "rgba(103, 155, 196, 0.035)");
-    lowFog.addColorStop(1, "rgba(180, 213, 240, 0.11)");
+    lowFog.addColorStop(0.68, `rgba(103, 155, 196, ${0.035 + d * 0.02})`);
+    lowFog.addColorStop(1, `rgba(180, 213, 240, ${0.11 + d * 0.06})`);
     ctx.fillStyle = lowFog;
     ctx.fillRect(0, HEIGHT * 0.36, WIDTH, HEIGHT * 0.64);
+
+    // Dawn/dusk warm overlay
+    if (w > 0.01) {
+      const warmR = phase.dawn > phase.dusk ? 200 : 170;
+      const warmG = phase.dawn > phase.dusk ? 120 : 90;
+      const warmB = phase.dawn > phase.dusk ? 70 : 110;
+      ctx.fillStyle = `rgba(${warmR}, ${warmG}, ${warmB}, ${w * 0.04})`;
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    }
 
     ctx.save();
     ctx.globalCompositeOperation = "screen";
@@ -1999,8 +2106,9 @@
       const x = WIDTH * (0.18 + index * 0.31) + Math.sin(state.time * (0.1 + index * 0.03)) * 24;
       const y = HEIGHT * (0.75 + index * 0.03);
       const radius = 90 + index * 26;
+      const glowAlpha = (0.05 + index * 0.018) * (1 - d * 0.4);
       const fogGlow = ctx.createRadialGradient(x, y, 10, x, y, radius);
-      fogGlow.addColorStop(0, `rgba(210, 236, 255, ${0.05 + index * 0.018})`);
+      fogGlow.addColorStop(0, `rgba(210, 236, 255, ${glowAlpha})`);
       fogGlow.addColorStop(1, "rgba(210, 236, 255, 0)");
       ctx.fillStyle = fogGlow;
       ctx.beginPath();
@@ -2898,35 +3006,47 @@
   }
 
   function topColor(tile) {
+    const phase = getDayPhase();
+    const d = phase.daylight;
+    const w = phase.warmth;
+    // Brighten snow during day, warm tint at dawn/dusk
+    const dayShift = d * 0.18;
+    const warmShift = w * 0.06;
+
     if (tile.type === "ice") {
-      return palette.iceTop;
+      return shade(lerpColor(palette.iceTop, "#a8d8f0", d * 0.3), warmShift);
     }
     if (tile.type === "stone") {
-      return palette.stoneTop;
+      return shade(lerpColor(palette.stoneTop, "#6e849a", d * 0.3), warmShift);
     }
     if (tile.biome === "forest") {
-      return shade(palette.snowTop, -0.08);
+      return shade(palette.snowTop, -0.08 + dayShift + warmShift);
     }
     if (tile.biome === "snowPlains") {
-      return shade(palette.snowTop, 0.04);
+      return shade(palette.snowTop, 0.04 + dayShift + warmShift);
     }
-    return palette.snowTop;
+    return shade(palette.snowTop, dayShift + warmShift);
   }
 
   function sideColor(tile, side, tint) {
+    const phase = getDayPhase();
+    const dayLift = phase.daylight * 0.12;
+    const warmLift = phase.warmth * 0.04;
+    const t = tint + dayLift + warmLift;
+
     if (tile.type === "ice") {
-      return side === "left" ? shade("#39698f", tint) : shade(palette.iceSide, tint);
+      return side === "left" ? shade("#39698f", t) : shade(palette.iceSide, t);
     }
     if (tile.type === "stone") {
-      return side === "left" ? shade("#344a5d", tint) : shade(palette.stoneSide, tint);
+      return side === "left" ? shade("#344a5d", t) : shade(palette.stoneSide, t);
     }
     if (tile.biome === "forest") {
-      return side === "left" ? shade(palette.snowSide, tint - 0.08) : shade(palette.snowShadow, tint - 0.06);
+      return side === "left" ? shade(palette.snowSide, t - 0.08) : shade(palette.snowShadow, t - 0.06);
     }
     if (tile.biome === "snowPlains") {
-      return side === "left" ? shade(palette.snowSide, tint + 0.05) : shade(palette.snowShadow, tint + 0.03);
+      return side === "left" ? shade(palette.snowSide, t + 0.05) : shade(palette.snowShadow, t + 0.03);
     }
-    return side === "left" ? shade(palette.snowSide, tint) : shade(palette.snowShadow, tint);
+    return side === "left" ? shade(palette.snowSide, t) : shade(palette.snowShadow, t);
   }
 
   function edgeColor(tile) {
@@ -3142,6 +3262,37 @@
 
   function clamp(value, min, max) {
     return Math.max(min, Math.min(max, value));
+  }
+
+  function getDayPhase() {
+    const t = (state.time % CYCLE_DURATION) / CYCLE_DURATION;
+    // t=0 midnight, t=0.25 dawn, t=0.5 noon, t=0.75 dusk
+    // daylight: 0 at night, 1 at noon
+    const daylight = Math.max(0, Math.sin(t * Math.PI * 2 - Math.PI * 0.5) * 0.5 + 0.5);
+    // dawn peaks around t=0.2..0.3
+    const dawnRaw = Math.max(0, 1 - Math.abs(t - 0.25) * 8);
+    // dusk peaks around t=0.7..0.8
+    const duskRaw = Math.max(0, 1 - Math.abs(t - 0.75) * 8);
+    return { t, daylight, dawn: dawnRaw, dusk: duskRaw, warmth: dawnRaw + duskRaw };
+  }
+
+  function lerpColor(hex1, hex2, t) {
+    const parse = (hex) => {
+      const v = hex.replace("#", "");
+      const s = v.length === 3 ? 1 : 2;
+      const parts = [];
+      for (let i = 0; i < v.length; i += s) {
+        const piece = v.slice(i, i + s);
+        parts.push(s === 1 ? parseInt(piece + piece, 16) : parseInt(piece, 16));
+      }
+      return parts;
+    };
+    const a = parse(hex1);
+    const b = parse(hex2);
+    const r = Math.round(a[0] + (b[0] - a[0]) * t);
+    const g = Math.round(a[1] + (b[1] - a[1]) * t);
+    const bl = Math.round(a[2] + (b[2] - a[2]) * t);
+    return `rgb(${r} ${g} ${bl})`;
   }
 
   function shade(hex, amount) {
