@@ -12,6 +12,8 @@
   --ember-glow: rgba(237, 170, 102, 0.28);
   --warm-mist: rgba(242, 224, 205, 0.24);
   --shadow: rgba(0, 0, 0, 0.55);
+  --font-ui: "Noto Sans JP", sans-serif;
+  --font-mono: "Geist Mono", monospace;
 }
 
 * {
@@ -36,7 +38,7 @@ body {
     radial-gradient(circle at 80% 0%, rgba(108, 184, 255, 0.14), transparent 28%),
     linear-gradient(180deg, #091321 0%, #04070d 100%);
   color: var(--ink);
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-ui);
   font-size: 13px;
 }
 
@@ -732,7 +734,7 @@ body::after {
 .hud-label,
 .hud-hint,
 .hud-btn {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
@@ -841,22 +843,43 @@ body::after {
 
 .eyebrow {
   margin: 0;
-  font-size: 13px;
-  letter-spacing: 0.2em;
+  font-size: 0.65rem;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: rgba(238, 214, 190, 0.72);
+  color: rgba(236, 210, 180, 0.72);
+  font-weight: 400;
 }
 
-.menu h1 {
+.menu h1,
+.menu-title {
   margin: 0;
-  font-size: 13px;
-  line-height: 1.3;
-  letter-spacing: 0.3em;
-  text-transform: lowercase;
+  font-family: var(--font-ui);
+  font-size: 1.45rem;
+  font-weight: 300;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  color: rgba(236, 244, 252, 0.98);
   text-shadow:
-    0 0 24px rgba(112, 177, 237, 0.28),
-    0 0 16px rgba(237, 169, 100, 0.12),
+    0 0 32px rgba(112, 177, 237, 0.32),
+    0 0 18px rgba(237, 169, 100, 0.12),
     0 8px 30px rgba(0, 0, 0, 0.55);
+}
+
+.menu-kanji {
+  font-size: 2.4rem;
+  font-weight: 300;
+  letter-spacing: 0;
+  color: rgba(220, 238, 255, 0.92);
+  text-shadow:
+    0 0 40px rgba(142, 198, 255, 0.38),
+    0 0 20px rgba(200, 228, 255, 0.18);
+  vertical-align: middle;
+  margin-left: 0.2em;
+}
+
+.menu-header {
+  display: grid;
+  gap: 0.5rem;
 }
 
 .pitch {
@@ -867,33 +890,64 @@ body::after {
   line-height: 1.5;
 }
 
+.menu-guide {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.menu-guide-title {
+  margin: 0;
+  color: rgba(236, 210, 180, 0.78);
+  font-size: 0.7rem;
+  font-weight: 400;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
 .controls {
   margin: 0;
   padding: 0;
   list-style: none;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.55rem;
+  gap: 0.45rem;
   width: 100%;
 }
 
 .controls li {
-  padding: 0.7rem 0.78rem;
-  border: 1px solid rgba(190, 205, 220, 0.14);
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  padding: 0.6rem 0.72rem;
+  border: 1px solid rgba(190, 205, 220, 0.12);
   background:
-    linear-gradient(180deg, rgba(148, 205, 255, 0.04), rgba(18, 30, 44, 0.12)),
-    rgba(7, 14, 23, 0.56);
-  color: rgba(214, 222, 231, 0.74);
-  font-size: 13px;
-  letter-spacing: 0.08em;
-  line-height: 1.45;
+    linear-gradient(180deg, rgba(148, 205, 255, 0.03), rgba(18, 30, 44, 0.1)),
+    rgba(7, 14, 23, 0.52);
+  color: rgba(210, 220, 231, 0.72);
+  font-size: 0.72rem;
+  line-height: 1.4;
   text-transform: lowercase;
+}
+
+.key {
+  flex-shrink: 0;
+  display: inline-block;
+  padding: 0.12em 0.38em;
+  border: 1px solid rgba(190, 210, 235, 0.26);
+  border-radius: 3px;
+  background: rgba(12, 24, 38, 0.72);
+  color: rgba(210, 230, 248, 0.84);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  white-space: nowrap;
 }
 
 .status-line {
   margin: 0;
   color: rgba(224, 229, 236, 0.76);
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 13px;
   letter-spacing: 0.04em;
   text-transform: lowercase;
@@ -927,22 +981,91 @@ body::after {
   font-size: 13px;
 }
 
+/* ─── Touch joystick ───────────────────────────────── */
+
+.touch-joystick {
+  position: absolute;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 10;
+  display: none;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+.touch-joystick.visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.touch-joystick-ring {
+  position: relative;
+  width: 5rem;
+  height: 5rem;
+  border-radius: 50%;
+  border: 2px solid rgba(180, 210, 240, 0.28);
+  background:
+    radial-gradient(circle at 50% 50%, rgba(30, 55, 80, 0.72), rgba(8, 18, 30, 0.82));
+  box-shadow:
+    0 0 0 1px rgba(5, 12, 22, 0.6),
+    inset 0 0 20px rgba(0, 0, 0, 0.3);
+  touch-action: none;
+}
+
+.touch-joystick-thumb {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 50%;
+  border: 1px solid rgba(190, 220, 248, 0.36);
+  background:
+    radial-gradient(circle at 38% 38%, rgba(200, 228, 255, 0.62), rgba(100, 150, 200, 0.32));
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.4),
+    0 0 12px rgba(140, 195, 255, 0.18);
+  transform: translate(-50%, -50%);
+  transition: transform 80ms ease;
+  pointer-events: none;
+}
+
+/* ─── Mobile ─────────────────────────────────────── */
+
 @media (max-width: 720px) {
   .shell {
-    width: min(96vw, 96vw);
-    min-height: calc(100vh - 1.2rem);
-    gap: 0.75rem;
+    width: 100vw;
+    min-height: 100dvh;
+    gap: 0.5rem;
+    padding: 0;
+  }
+
+  body {
+    padding: 0;
   }
 
   .frame {
-    border-radius: 18px;
+    border-radius: 14px;
+    width: min(100vw, calc(100dvh * 16 / 9));
   }
 
   .menu-card {
     width: 100%;
   }
 
-  .menu-actions,
+  .menu-title {
+    font-size: 1.1rem;
+  }
+
+  .menu-kanji {
+    font-size: 1.8rem;
+  }
+
+  .menu-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+
   .controls {
     grid-template-columns: 1fr;
   }
@@ -988,5 +1111,9 @@ body::after {
 
   .slimepedia-page {
     padding: 1rem 0.95rem;
+  }
+
+  .touch-joystick {
+    display: block;
   }
 }

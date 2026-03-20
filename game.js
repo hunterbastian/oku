@@ -27,6 +27,7 @@
   const slimepediaDetail = document.getElementById("slimepedia-detail");
   const slimepediaCloseButton = document.getElementById("slimepedia-close-btn");
   const overlayToggleButtons = [...document.querySelectorAll("[data-overlay-toggle]")];
+  const touchJoystickEl = document.getElementById("touch-joystick");
 
   const WIDTH = canvas.width;
   const HEIGHT = canvas.height;
@@ -132,21 +133,21 @@
   const SLIME_VISUAL_SCALE = 2 / 3;
   const MENU_CONTEXTS = {
     title: {
-      eyebrow: "dark-fantasy voxel drift",
+      eyebrow: "冬の盆地 — winter basin",
       copy:
-        "Watch a blue slime and a red slime roam a moonlit tundra where lantern, iceglass, and apex snow slimes move alongside cloaked wanderers, lamp keepers, ridge watchers, and crystal pilgrims in the hush of the basin.",
-      primaryLabel: "start",
-      exitLabel: "exit",
-      footnote: "enter starts the basin watch. esc opens the pause deck in-game.",
-      backLabel: "back to title",
+        "Two slimes wander a moonlit snowfield. Lantern glow, ice chimes, and the soft sound of powder underfoot.",
+      primaryLabel: "はじめる",
+      exitLabel: "もどる",
+      footnote: "enter to begin · esc pauses · tab cycles camera",
+      backLabel: "もどる",
     },
     pause: {
-      eyebrow: "basin paused",
-      copy: "The basin is held in place while you change settings, breathe, or slip back to the title deck.",
-      primaryLabel: "resume",
-      exitLabel: "exit to title",
-      footnote: "esc resumes the basin watch from here.",
-      backLabel: "back to pause",
+      eyebrow: "小休止 — resting",
+      copy: "The basin holds still. The snow keeps falling. Come back whenever you're ready.",
+      primaryLabel: "つづける",
+      exitLabel: "もどる",
+      footnote: "esc to return to the snow",
+      backLabel: "もどる",
     },
   };
   const SNOWFALL_PROFILES = [
@@ -597,6 +598,7 @@
     snowflakes: [],
     tracks: [],
     keys: Object.create(null),
+    joystick: { dx: 0, dy: 0, active: false },
     pointer: {
       dragging: false,
       pointerId: null,
@@ -2806,6 +2808,65 @@
       clearHoverState();
       syncHoverTooltip();
     });
+
+    // Touch joystick — free camera on mobile
+    const joystickEl = document.getElementById("touch-joystick");
+    const joystickRing = joystickEl?.querySelector(".touch-joystick-ring");
+    const joystickThumb = document.getElementById("touch-joystick-thumb");
+    const JOYSTICK_RADIUS = 36; // half the ring size in px
+
+    function updateJoystickThumb(nx, ny) {
+      const x = nx * JOYSTICK_RADIUS + JOYSTICK_RADIUS;
+      const y = ny * JOYSTICK_RADIUS + JOYSTICK_RADIUS;
+      if (joystickThumb) {
+        joystickThumb.style.transform = `translate(calc(${x}px - 50%), calc(${y}px - 50%))`;
+      }
+    }
+
+    if (joystickRing) {
+      joystickRing.addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        state.joystick.active = true;
+        updateJoystickThumb(0, 0);
+      }, { passive: false });
+
+      joystickRing.addEventListener("touchmove", (e) => {
+        e.preventDefault();
+        const touch = e.touches[0];
+        const rect = joystickRing.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const rawX = touch.clientX - cx;
+        const rawY = touch.clientY - cy;
+        const dist = Math.hypot(rawX, rawY);
+        const capped = Math.min(dist, JOYSTICK_RADIUS);
+        const angle = Math.atan2(rawY, rawX);
+        const nx = Math.cos(angle) * (capped / JOYSTICK_RADIUS);
+        const ny = Math.sin(angle) * (capped / JOYSTICK_RADIUS);
+        state.joystick.dx = nx;
+        state.joystick.dy = ny;
+        updateJoystickThumb(nx, ny);
+      }, { passive: false });
+
+      joystickRing.addEventListener("touchend", () => {
+        state.joystick.active = false;
+        state.joystick.dx = 0;
+        state.joystick.dy = 0;
+        updateJoystickThumb(0, 0);
+      });
+
+      joystickRing.addEventListener("touchcancel", () => {
+        state.joystick.active = false;
+        state.joystick.dx = 0;
+        state.joystick.dy = 0;
+        updateJoystickThumb(0, 0);
+      });
+    }
+
+    // Prevent body scroll on mobile when touching canvas
+    document.body.addEventListener("touchmove", (e) => {
+      if (e.target === canvas) e.preventDefault();
+    }, { passive: false });
   }
 
   function startGame() {
@@ -3555,6 +3616,9 @@
     despawnButton.disabled = !hasActiveCharacters();
     respawnButton.disabled = state.player.active && state.wanderer.active;
     canvas.style.cursor = freeCamera ? (state.pointer.dragging ? "grabbing" : "grab") : "default";
+    if (touchJoystickEl) {
+      touchJoystickEl.classList.toggle("visible", state.mode === "playing" && freeCamera);
+    }
     syncSlimepedia();
 
     if (state.mode === "menu") {
@@ -3961,8 +4025,11 @@
       const down = !inputLocked && (state.keys.KeyS || state.keys.ArrowDown) ? 1 : 0;
       const left = !inputLocked && (state.keys.KeyA || state.keys.ArrowLeft) ? 1 : 0;
       const right = !inputLocked && (state.keys.KeyD || state.keys.ArrowRight) ? 1 : 0;
-      const vertical = down - up;
-      const horizontal = right - left;
+      // Joystick blends with keyboard: isometric axes
+      const jx = !inputLocked && state.joystick.active ? state.joystick.dx : 0;
+      const jy = !inputLocked && state.joystick.active ? state.joystick.dy : 0;
+      const vertical = (down - up) + (jy + jx) * 0.5;
+      const horizontal = (right - left) + (jx - jy) * 0.5;
       let dx = horizontal + vertical;
       let dy = vertical - horizontal;
       const magnitude = Math.hypot(dx, dy);
@@ -6942,48 +7009,113 @@
     syncHoverTooltip();
   }
 
+  // Day/night cycle — 480-second period, slow winter light
+  const DAY_CYCLE = 480;
+
+  function getDayPhase() {
+    return (state.time % DAY_CYCLE) / DAY_CYCLE; // 0–1
+  }
+
+  // Smooth 0→1→0 brightness over the cycle (peaks at phase 0.5 = noon)
+  function getDayBrightness() {
+    const p = getDayPhase();
+    return Math.max(0, Math.sin(p * Math.PI));
+  }
+
+  // Warm dawn/dusk glow — peaks near phase 0.15 (dawn) and 0.82 (dusk)
+  function getDawnDuskGlow() {
+    const p = getDayPhase();
+    const dawn = Math.exp(-Math.pow((p - 0.15) * 14, 2));
+    const dusk = Math.exp(-Math.pow((p - 0.82) * 14, 2));
+    return Math.min(1, (dawn + dusk) * 1.2);
+  }
+
+  function lerpColor(a, b, t) {
+    // a and b are [r,g,b] arrays, returns a hex string
+    const r = Math.round(a[0] + (b[0] - a[0]) * t);
+    const g = Math.round(a[1] + (b[1] - a[1]) * t);
+    const bl = Math.round(a[2] + (b[2] - a[2]) * t);
+    return `rgb(${r},${g},${bl})`;
+  }
+
   function drawSky() {
+    const bright = getDayBrightness();
+    const warmth = getDawnDuskGlow();
+
+    // Night: [7,17,27] / [21,50,74]   Day: [24,42,62] / [48,72,96]
+    const topNight = [7, 17, 27];
+    const topDay   = [22, 40, 62];
+    const botNight = [21, 50, 74];
+    const botDay   = [44, 68, 92];
+
+    const topColor = lerpColor(topNight, topDay, bright * 0.72);
+    const midColor = lerpColor([16, 37, 59], [34, 56, 80], bright * 0.65);
+    const botColor = lerpColor(botNight, botDay, bright * 0.68);
+
     const gradient = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-    gradient.addColorStop(0, palette.skyTop);
-    gradient.addColorStop(0.62, "#10253b");
-    gradient.addColorStop(0.86, "#1a3146");
-    gradient.addColorStop(1, palette.skyBottom);
+    gradient.addColorStop(0, topColor);
+    gradient.addColorStop(0.62, midColor);
+    gradient.addColorStop(0.86, lerpColor([26, 49, 70], [52, 76, 98], bright * 0.6));
+    gradient.addColorStop(1, botColor);
 
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-    const horizonWarmth = ctx.createLinearGradient(0, HEIGHT * 0.46, 0, HEIGHT);
-    horizonWarmth.addColorStop(0, "rgba(245, 196, 142, 0)");
-    horizonWarmth.addColorStop(0.78, palette.skyHorizonWarm);
-    horizonWarmth.addColorStop(1, "rgba(245, 196, 142, 0.12)");
-    ctx.fillStyle = horizonWarmth;
-    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    // Dawn/dusk warm glow on horizon
+    const dawnAlpha = warmth * 0.28 + bright * 0.06;
+    if (dawnAlpha > 0.005) {
+      const horizonWarmth = ctx.createLinearGradient(0, HEIGHT * 0.36, 0, HEIGHT);
+      horizonWarmth.addColorStop(0, `rgba(245, 196, 142, 0)`);
+      horizonWarmth.addColorStop(0.68, `rgba(245, 196, 142, ${(dawnAlpha * 0.7).toFixed(3)})`);
+      horizonWarmth.addColorStop(1, `rgba(255, 168, 96, ${(dawnAlpha * 0.45).toFixed(3)})`);
+      ctx.fillStyle = horizonWarmth;
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    }
 
-    drawStars();
-    drawMoon();
-    drawAurora();
+    // Rose blush at horizon during dawn/dusk
+    if (warmth > 0.05) {
+      const blush = ctx.createLinearGradient(0, HEIGHT * 0.5, 0, HEIGHT);
+      blush.addColorStop(0, `rgba(220, 140, 140, 0)`);
+      blush.addColorStop(0.7, `rgba(210, 120, 110, ${(warmth * 0.12).toFixed(3)})`);
+      blush.addColorStop(1, `rgba(190, 100, 90, ${(warmth * 0.08).toFixed(3)})`);
+      ctx.fillStyle = blush;
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    }
+
+    // Stars fade with daylight
+    const starFade = Math.max(0, 1 - bright * 1.8);
+    drawStars(starFade);
+
+    // Moon fades during day
+    const moonFade = Math.max(0, 1 - bright * 1.4);
+    if (moonFade > 0.02) drawMoon(moonFade);
+
+    // Aurora only at night
+    if (starFade > 0.2) drawAurora(starFade);
   }
 
-  function drawStars() {
+  function drawStars(opacity = 1) {
+    if (opacity < 0.01) return;
     for (const star of state.stars) {
       const twinkle = 0.35 + Math.sin(state.time * star.speed + star.phase) * 0.2;
-      ctx.fillStyle = `rgba(208, 233, 255, ${0.28 + twinkle})`;
+      ctx.fillStyle = `rgba(208, 233, 255, ${((0.28 + twinkle) * opacity).toFixed(3)})`;
       ctx.fillRect(star.x, star.y, star.size, star.size);
     }
   }
 
-  function drawMoon() {
+  function drawMoon(opacity = 1) {
     const moonX = WIDTH * 0.77;
     const moonY = HEIGHT * 0.16;
 
     const glow = ctx.createRadialGradient(moonX, moonY, 0, moonX, moonY, 52);
-    glow.addColorStop(0, "rgba(195, 229, 255, 0.46)");
+    glow.addColorStop(0, `rgba(195, 229, 255, ${(0.46 * opacity).toFixed(3)})`);
     glow.addColorStop(1, "rgba(195, 229, 255, 0)");
     ctx.fillStyle = glow;
     ctx.beginPath();
     ctx.arc(moonX, moonY, 52, 0, Math.PI * 2);
     ctx.fill();
 
+    ctx.globalAlpha = opacity;
     ctx.fillStyle = palette.moon;
     ctx.beginPath();
     ctx.arc(moonX, moonY, 20, 0, Math.PI * 2);
@@ -6993,12 +7125,15 @@
     ctx.beginPath();
     ctx.arc(moonX + 6, moonY - 3, 17, 0, Math.PI * 2);
     ctx.fill();
+    ctx.globalAlpha = 1;
   }
 
-  function drawAurora() {
+  function drawAurora(opacity = 1) {
+    if (opacity < 0.02) return;
     const baseY = 86 + Math.sin(state.time * 0.18) * 4;
     ctx.save();
     ctx.globalCompositeOperation = "screen";
+    ctx.globalAlpha = opacity;
 
     for (let band = 0; band < 3; band += 1) {
       ctx.beginPath();
