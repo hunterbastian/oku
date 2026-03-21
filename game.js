@@ -8,6 +8,18 @@
   const despawnButton = document.getElementById("despawn-btn");
   const respawnButton = document.getElementById("respawn-btn");
   const hudHint = document.getElementById("hud-hint");
+  const lastUpdatedEl = document.getElementById("last-updated");
+
+  // Set last-updated from the latest commit date via GitHub API
+  fetch("https://api.github.com/repos/hunterbastian/oku/commits/master", { headers: { Accept: "application/vnd.github.v3+json" } })
+    .then(r => r.json())
+    .then(data => {
+      if (data.commit && data.commit.committer.date) {
+        const d = new Date(data.commit.committer.date);
+        lastUpdatedEl.textContent = "last updated: " + d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+      }
+    })
+    .catch(() => {});
 
   const WIDTH = canvas.width;
   const HEIGHT = canvas.height;

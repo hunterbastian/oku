@@ -289,6 +289,15 @@ body::after {
   color: var(--mist);
 }
 
+.last-updated {
+  margin: 0.5rem 0 0;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(195, 224, 248, 0.45);
+}
+
 .status-line {
   margin: 0;
   color: rgba(214, 236, 255, 0.72);
