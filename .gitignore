@@ -1,0 +1,19 @@
+# Godot
+godot/.godot/
+*.import
+
+# Big preview files (keep originals only)
+*_big.png
+*_sheet_big.png
+soratchi_overview.png
+slime_preview.png
+
+# OS
+.DS_Store
+
+# Old JS prototype
+node_modules/
+web_game_playwright_client.js
+
+# Lua build scripts
+draw_*.lua
